@@ -11,6 +11,7 @@ const STATUS_TEXT = {
   Opened: "geöffnet",
   Gone: "weg",
 };
+const LIVE = ["Visible", "OutOfView", "Opening"]; // cubes that may still be there (can be hidden)
 const COLORS = {};
 for (const k of ["visible", "out", "opening", "gone", "me", "spot", "hist", "text", "muted", "line", "enemy"])
   COLORS[k] = getComputedStyle(document.documentElement).getPropertyValue("--" + k).trim();
@@ -237,15 +238,22 @@ function renderList(fresh) {
       <div class="status">${status}${c.learned ? ` · Template gelernt (${c.learned})` : ""}</div>
       <div class="meta">${c.zone || "?"} · Template ${c.template} · #${c.objectId} · gesehen vor ${fmtAge(r.nowMs - c.firstSeenMs)}${created}${c.status !== "Visible" ? ` · Status seit ${fmtAge(r.nowMs - c.statusSinceMs)}` : ""}</div>
       <div class="coords">x ${fmtNum(c.x)} · y ${fmtNum(c.y)} · z ${fmtNum(c.z)}
-        <button data-copy="${Math.round(c.x)} ${Math.round(c.y)} ${Math.round(c.z)}">kopieren</button></div>
+        <button data-copy="${Math.round(c.x)} ${Math.round(c.y)} ${Math.round(c.z)}">kopieren</button>
+        ${LIVE.includes(c.status) ? `<button data-hide="${c.objectId}" title="Cube aus Radar, Pfeil und Overlay nehmen (z. B. nicht erreichbar)">ausblenden</button>` : ""}</div>
     </li>`;
   }).join("");
+  const hidden = r.hiddenCubes || 0;
+  document.getElementById("hidden-note").hidden = hidden === 0;
+  document.getElementById("hidden-count").textContent = hidden === 1 ? "1 Cube ausgeblendet" : `${hidden} Cubes ausgeblendet`;
 }
 
 document.getElementById("list").addEventListener("click", (e) => {
-  const t = e.target.closest("button[data-copy]");
-  if (t) navigator.clipboard?.writeText(t.dataset.copy);
+  const copy = e.target.closest("button[data-copy]");
+  if (copy) navigator.clipboard?.writeText(copy.dataset.copy);
+  const hide = e.target.closest("button[data-hide]");
+  if (hide) fetch(`/api/cubes/${hide.dataset.hide}/hide`, { method: "POST" });
 });
+document.getElementById("unhide").addEventListener("click", () => fetch("/api/cubes/unhide", { method: "POST" }));
 
 // ------------------------------------------------------------------ canvas
 

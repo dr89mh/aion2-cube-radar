@@ -53,12 +53,22 @@ internal sealed class RadarSettings
 
     [System.Text.Json.Serialization.JsonIgnore]
     public bool ShowsArrow => OverlayMode is "arrow" or "both";
+    /// <summary>
+    /// Drop a cube after this many minutes without news (not opened, not sent again); 0 = never. Sent again later, it
+    /// shows up as new (see RadarEngine.ExpireMinutes).
+    /// </summary>
+    public int CubeExpireMinutes { get; set; } = 10;
     /// <summary>Sound when a new cube appears.</summary>
     public bool SoundEnabled { get; set; } = true;
     /// <summary>Optional .wav played instead of the beep.</summary>
     public string? SoundFile { get; set; }
     /// <summary>Volume of the sound, 5–100 %.</summary>
     public int SoundVolumePct { get; set; } = 80;
+    /// <summary>
+    /// Delete radar sessions in captures\ (raw.pcapng etc.) after this many days; 0 = keep them. Single exe only: in the
+    /// repository the captures are research material (FINDINGS).
+    /// </summary>
+    public int CaptureKeepDays { get; set; } = 7;
     /// <summary>Look for a newer version on GitHub at start and every 6 hours (single exe only, see Updater).</summary>
     public bool UpdateCheckEnabled { get; set; } = true;
 

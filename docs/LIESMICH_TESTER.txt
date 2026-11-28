@@ -41,9 +41,19 @@ Mini-Radar
   sichtbar und laesst sich mit der Maus ziehen (Mausrad darueber = Zoom). Nochmal F11 schliesst sie.
   Strg+Umschalt+F10 = ganz aus/an, Strg+Umschalt+F12 = Zoom 60 / 120 / 250 m
 
+Cubes ausblenden (z. B. unerreichbare)
+  Strg+Umschalt+Entf blendet den Cube aus, auf den der Pfeil zeigt (den naechsten). Oder im Mini-Radar
+  auf den Cube klicken (im Spiel dazu Alt halten), oder "ausblenden" in der Web-Ansicht.
+  Er bleibt weg, solange es ihn gibt, und piept nicht noch einmal. Zurueckholen: Rechtsklick auf das
+  Radar-Symbol -> "Ausgeblendete Cubes wieder zeigen" oder Zahnrad -> "Ausgeblendete wieder zeigen".
+  Automatisch: Cubes, die 10 min weder geoeffnet noch neu gemeldet wurden, verschwinden von selbst
+  (Zahnrad -> "Cubes ausblenden": nie / 5 / 10 / 20 / 30 min). Kommt so ein Cube wieder in Sicht,
+  erscheint er neu.
+
 Einstellungen
   Strg+Umschalt+F11, Zahnrad oben rechts im Mini-Radar oder Doppelklick auf das Radar-Symbol:
-  Ton an/aus und testen, Lautstaerke (beim Verstellen ertoent der Ton), eigene .wav, Zoom, Groesse,
+  Ton an/aus und testen, Lautstaerke (beim Verstellen ertoent der Ton), eigene .wav, Cubes automatisch
+  ausblenden nach x min, ausgeblendete wieder zeigen, Zoom, Groesse,
   Deckkraft (getrennt fuer Radar und Namensliste), Norden, wann das Radar sichtbar ist,
   Position zuruecksetzen, Web-Ansicht oeffnen (grosse Karte und Liste im Browser), Aufnahmen-Ordner oeffnen,
   Radar beenden. Aenderungen wirken sofort.
@@ -79,6 +89,8 @@ Rueckmeldung
   - Einstellungen -> "Aufnahmen-Ordner oeffnen", den neuesten Ordner radar_<datum_zeit> zippen und schicken.
     Er enthaelt deinen mitgeschnittenen Spielverkehr inkl. Charakternamen und Chat: nur an Vertrauenspersonen geben.
   - Alle Daten liegen unter %LOCALAPPDATA%\CubeRadar (Aufnahmen, Datenbank, Einstellungen).
+  - Aufnahmen, die aelter als 7 Tage sind, loescht das Radar selbst (Zahnrad -> Sonstiges ->
+    "Aufnahmen loeschen": 3 / 7 / 14 / 30 Tage oder nie). Zum Schicken also die neueste nehmen.
 
 Lizenz
   GPL-3.0 (siehe LICENSE). Teile stammen aus cyberbadger6969/aion2-dps-meter. Quelltext: source.zip.

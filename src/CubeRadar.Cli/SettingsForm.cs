@@ -13,7 +13,17 @@ internal sealed record OverlayActions(
     Action OpenCaptures,
     Updater? Updater = null,
     Func<string>? GetFaction = null,
-    Action<string>? SetFaction = null);
+    Action<string>? SetFaction = null,
+    CubeActions? Cubes = null,
+    Action<int>? SetCaptureKeepDays = null);
+
+/// <summary>Hiding cubes the user cannot collect, and the automatic expiry (see RadarEngine.Hide / ExpireMinutes).</summary>
+internal sealed record CubeActions(
+    Func<uint, bool> Hide,
+    Action HideTarget,
+    Func<int> UnhideAll,
+    Func<int> HiddenCount,
+    Action<int> SetExpireMinutes);
 
 /// <summary>
 /// Settings opened from the overlay's gear button (or the tray). Every change applies at once and is saved; there is
@@ -127,6 +137,42 @@ internal sealed class SettingsForm : Form
         var clear = Btn("Standard-Piepton");
         clear.Click += (_, _) => { settings.SoundFile = null; file.Text = ""; Save(); };
         Row("Eigene .wav (optional)", Flow(file, browse, clear));
+
+        // ---- cubes nobody collects
+        if (actions.Cubes is { } cubes)
+        {
+            Section("Cubes ausblenden");
+            var minutes = new List<int> { 0, 5, 10, 20, 30 };
+            if (!minutes.Contains(settings.CubeExpireMinutes)) minutes.Add(settings.CubeExpireMinutes); // set by hand in settings.json
+            minutes.Sort();
+            var expire = Combo(minutes.Select(m => m switch { 0 => "nie", 10 => "nach 10 min (Standard)", _ => $"nach {m} min" }),
+                minutes.IndexOf(settings.CubeExpireMinutes));
+            expire.Width = 200;
+            expire.SelectedIndexChanged += (_, _) => cubes.SetExpireMinutes(minutes[expire.SelectedIndex]);
+            Row("Automatisch ausblenden", expire);
+            Full(new Label { Text = "Ein Cube verschwindet, wenn er so lange weder geöffnet noch neu gemeldet wurde. Kommt er wieder in " +
+                                    "Sicht, erscheint er neu.",
+                AutoSize = true, ForeColor = Muted, MaximumSize = new Size(420, 0), Margin = new Padding(0, 0, 0, 4) });
+
+            var unhide = Btn("Ausgeblendete wieder zeigen");
+            unhide.Click += (_, _) => cubes.UnhideAll();
+            void RefreshHidden()
+            {
+                var n = cubes.HiddenCount();
+                unhide.Text = n > 0 ? $"Ausgeblendete wieder zeigen ({n})" : "Keine Cubes ausgeblendet";
+                unhide.Enabled = n > 0;
+            }
+            RefreshHidden();
+            var hiddenPoll = new System.Windows.Forms.Timer { Interval = 500 };
+            hiddenPoll.Tick += (_, _) => RefreshHidden();
+            hiddenPoll.Start();
+            Disposed += (_, _) => hiddenPoll.Dispose();
+            Full(unhide);
+            Full(new Label { Text = "Von Hand: Strg+Umschalt+Entf blendet den Cube aus, auf den der Pfeil zeigt (den nächsten). Oder im " +
+                                    "Mini-Radar auf den Cube klicken (im Spiel dazu Alt halten), oder „ausblenden“ in der Web-Ansicht. " +
+                                    "Er bleibt weg, solange es ihn gibt.",
+                AutoSize = true, ForeColor = Muted, MaximumSize = new Size(420, 0), Margin = new Padding(0, 0, 0, 4) });
+        }
 
         Section("Gegner");
         var enemies = Check("Gegner mit Fraktion und PvP-Rang anzeigen", settings.ShowEnemies);
@@ -292,8 +338,23 @@ internal sealed class SettingsForm : Form
         var captures = Btn("Aufnahmen-Ordner öffnen");
         captures.Click += (_, _) => actions.OpenCaptures();
         Full(Flow(reset, web, captures));
+        if (actions.SetCaptureKeepDays is { } setKeepDays)
+        {
+            var days = new List<int> { 0, 3, 7, 14, 30 };
+            if (!days.Contains(settings.CaptureKeepDays)) days.Add(settings.CaptureKeepDays); // set by hand in settings.json
+            days.Sort((a, b) => (a == 0 ? int.MaxValue : a).CompareTo(b == 0 ? int.MaxValue : b)); // "nie" last
+            var keep = Combo(days.Select(d => d switch { 0 => "nie", 7 => "nach 7 Tagen (Standard)", _ => $"nach {d} Tagen" }),
+                days.IndexOf(settings.CaptureKeepDays));
+            keep.Width = 200;
+            keep.SelectedIndexChanged += (_, _) => setKeepDays(days[keep.SelectedIndex]);
+            Row("Aufnahmen löschen", keep);
+            Full(new Label { Text = "Ältere Sitzungen im Aufnahmen-Ordner (Mitschnitt und Log, 100–700 MB pro Abend) löscht das Radar beim " +
+                                    "Start und alle 6 Stunden. Die Cube-Datenbank bleibt.",
+                AutoSize = true, ForeColor = Muted, MaximumSize = new Size(420, 0), Margin = new Padding(0, 0, 0, 4) });
+        }
         Full(new Label { Text = "Solange dieses Fenster offen ist, bleibt das Overlay sichtbar: zum Verschieben mit der Maus ziehen, " +
-                                "Mausrad darüber = Zoom.\nHotkeys (Strg+Umschalt): F10 = Overlay an/aus · F11 = Einstellungen auf/zu · F12 = Zoom",
+                                "Mausrad darüber = Zoom.\nHotkeys (Strg+Umschalt): F10 = Overlay an/aus · F11 = Einstellungen auf/zu · " +
+                                "F12 = Zoom · Entf = Cube ausblenden",
             AutoSize = true, ForeColor = Muted, MaximumSize = new Size(420, 0), Margin = new Padding(0, 8, 0, 0) });
 
         var quit = Btn("Radar beenden");

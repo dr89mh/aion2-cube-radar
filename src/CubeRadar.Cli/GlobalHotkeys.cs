@@ -34,7 +34,7 @@ internal sealed class GlobalHotkeys : IDisposable
     public static readonly string DefaultSpec =
         "ctrl+shift+F5=cube_visible,ctrl+shift+F6=cube_opened,ctrl+shift+F7=cube_out_of_sight,ctrl+shift+F8=cube_back,ctrl+shift+F9=note";
 
-    /// <summary><c>ctrl+shift+F5=cube_visible,alt+F10=note</c>. Keys: F1–F24, A–Z, 0–9, NUM0–NUM9, PAUSE, SCROLL, INSERT, HOME, END, PGUP, PGDN.</summary>
+    /// <summary><c>ctrl+shift+F5=cube_visible,alt+F10=note</c>. Keys: F1–F24, A–Z, 0–9, NUM0–NUM9, PAUSE, SCROLL, INSERT, DEL, HOME, END, PGUP, PGDN.</summary>
     public static List<Binding> Parse(string spec)
     {
         var list = new List<Binding>();
@@ -73,6 +73,7 @@ internal sealed class GlobalHotkeys : IDisposable
             "PAUSE" => 0x13,
             "SCROLL" => 0x91,
             "INSERT" => 0x2D,
+            "DEL" or "DELETE" or "ENTF" => 0x2E,
             "HOME" => 0x24,
             "END" => 0x23,
             "PGUP" => 0x21,

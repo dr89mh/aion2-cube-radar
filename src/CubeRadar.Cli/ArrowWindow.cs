@@ -221,12 +221,10 @@ internal sealed record ArrowFrame(double? AngleDeg, double? DistanceM, double? H
     {
         if (s is null) return null;
         var me = OverlayRenderer.Me(s);
-        var cubes = s.Cubes.Where(c => c.Status is nameof(CubeStatus.Visible) or nameof(CubeStatus.Opening)).ToList();
-        if (cubes.Count == 0) cubes = s.Cubes.Where(c => c.Status == nameof(CubeStatus.OutOfView)).ToList();
-        if (cubes.Count == 0) return null;
-        if (me is null) return new ArrowFrame(null, null, null, cubes[0].Status, "eigene Position unbekannt (Buff wirken hilft)", true);
+        // The same cube that Strg+Umschalt+Entf hides (the snapshot's distances use the same own position as Me).
+        if (s.Target() is not { } cube) return null;
+        if (me is null) return new ArrowFrame(null, null, null, cube.Status, "eigene Position unbekannt (Buff wirken hilft)", true);
 
-        var cube = cubes.MinBy(c => Units.Planar(me.X, me.Y, c.X, c.Y))!;
         var o = s.Orientation;
         double dx = cube.X - me.X, dy = cube.Y - me.Y;
         var bearing = Math.Atan2(dx * o.EastX + dy * o.EastY, dx * o.NorthX + dy * o.NorthY) * 180 / Math.PI;

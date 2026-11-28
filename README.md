@@ -11,6 +11,8 @@ abschaltbare Update-Suche bei GitHub (nur die fertige exe).
 - **Pfeil über dem Charakter (neu):** ein grüner 3D-Pfeil zeigt zum nächsten Cube, passend zur Kamera; die
   Blickrichtung liest das Radar am Sichtkegel der Minimap ab ([Anleitung](docs/ANLEITUNG.md#pfeil-über-dem-charakter))
 - **Status je Cube:** sichtbar, außer Sicht, wird geöffnet, geöffnet, weg
+- **Cubes ausblenden:** unerreichbare Cubes per `Strg+Umschalt+Entf`, Klick im Radar oder in der Web-Ansicht
+  ausblenden; Cubes ohne Neuigkeit verschwinden nach 10 min von selbst ([Anleitung](docs/ANLEITUNG.md#cubes-ausblenden))
 - **Gegner im selben Radar:** rote Rauten und eine Liste mit Name, Fraktion, PvP-Rang und Entfernung (Global/Abyss,
   erste Testversion). Fünf Rang-Codes sind mit Screenshots abgeglichen; die übrige angenommene Rangfolge ist mit `*` markiert.
 - **Web-Ansicht** mit Karte, Liste und eigener Spot-Datenbank (Export als CSV/JSON)
@@ -96,7 +98,9 @@ Lokal baut `tools\package.ps1` dieselbe exe; läuft sie gerade, wird sie vorher 
 **Als einzelne Datei zum Weitergeben:** `powershell -File tools\package.ps1` baut `dist\Cube Radar.exe`.
 - Die Datei enthält .NET, die Web-Oberfläche und die Standard-Konfiguration; ein Doppelklick startet direkt das
   Overlay, ohne Konsole.
-- Daten (Aufnahmen, Datenbank, Einstellungen, Log) liegen in `%LOCALAPPDATA%\CubeRadar`.
+- Daten (Aufnahmen, Datenbank, Einstellungen, Log) liegen in `%LOCALAPPDATA%\CubeRadar`. Aufnahme-Sitzungen
+  (`captures\radar_*`) löscht die exe nach `CaptureKeepDays` (Standard 7, `0` = nie). Im Repository passiert das nicht,
+  denn dort sind die Mitschnitte Belege für FINDINGS.
 - Eine eigene Konfigurationsdatei in `%LOCALAPPDATA%\CubeRadar\config\` (z. B. `radar.json` mit neuen Opcodes nach
   einem Patch) hat Vorrang vor der eingebauten.
 - Das Programm-Symbol erzeugt `tools\make_icon.ps1` (`assets\cuberadar.ico`).
@@ -130,7 +134,8 @@ Die volle Ansicht öffnet `http://127.0.0.1:5313` im Browser.
   dabei.
 - **Karte** zeigt alle Cubes, deine Spur und, falls vorhanden, die möglichen Spots der Zone.
 - **Liste:** Distanz, Kompassrichtung, Höhenunterschied, „gesehen vor“, „existiert seit“ und Status. Die Status sind:
-  sichtbar, außer Sicht (steht vermutlich noch), wird geöffnet, geöffnet (von dir oder Spieler N), weg.
+  sichtbar, außer Sicht (steht vermutlich noch), wird geöffnet, geöffnet (von dir oder Spieler N), weg. „ausblenden“
+  nimmt einen Cube aus Liste, Radar und Pfeil, „wieder zeigen“ holt alle zurück.
 - **„Ton an“ und „Hinweise an“** im Browser geben einen Ton bzw. eine Desktop-Benachrichtigung bei jedem neuen Cube.
   Die Konsole piept zusätzlich (abschalten mit `--no-beep`).
 - **Eigene Position:** Sie kommt nur bei Ereignissen, etwa wenn du Buffs wirkst oder angegriffen wirst. Die Kopfzeile
@@ -158,6 +163,11 @@ Die volle Ansicht öffnet `http://127.0.0.1:5313` im Browser.
     - Das Ausblenden in Menüs schaltest du in `data\settings.json` mit `"OverlayHideInMenus": false` ab, nur den
       Neustart mit Admin-Rechten mit `"OverlayAdminRights": false` (beides auch in den Einstellungen).
   - `Strg+Umschalt+F10` schaltet es ganz ab und wieder an.
+  - **Cubes ausblenden:** `Strg+Umschalt+Entf` blendet den Cube aus, auf den der Pfeil zeigt (den nächsten); ein Klick
+    auf einen Cube im Radar (bei gehaltenem `Alt`) blendet genau diesen aus. Er bleibt weg, solange es ihn gibt, und
+    piept nicht noch einmal. Zurück über das Tray-Menü oder ⚙. Außerdem verschwindet ein Cube nach
+    `CubeExpireMinutes` (Standard 10, `0` = nie) ohne Neuigkeit von selbst und erscheint neu, wenn er wieder gemeldet
+    wird (FINDINGS B13).
   - Das Spiel muss im Fenster- oder randlosen Vollbildmodus laufen; über exklusivem Vollbild kann nichts zeichnen.
   - Abschalten mit `--no-overlay`.
 - **Nordrichtung:** Die Konfiguration nimmt Welt −Y an (unbestätigt). Stimmt die Richtung nicht mit der Minimap

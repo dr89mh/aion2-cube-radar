@@ -93,6 +93,7 @@ internal static class RadarCommand
             replay is null ? Path.Combine(AppPaths.DataDir, "radar.db") : Path.Combine(Path.GetTempPath(), $"cuberadar_replay_{stamp}.db"),
             (replay is null ? "live_" : "replay_") + stamp);
         var engine = new RadarEngine(cfg, store, spots);
+        engine.SetExpireMinutes(settings.CubeExpireMinutes);
         try { engine.SetOwnFaction(Opt("--faction") ?? settings.OwnFaction); }
         catch (FormatException ex) { Tell(ex.Message); return 2; }
         if (Opt("--faction") is not null)
@@ -184,6 +185,68 @@ internal static class RadarCommand
             hub.Kick();
         };
         engine.TemplateLearned += t => Log($"learned cube template {t.Template} ({t.Zone}, via {t.Status})");
+        engine.CubeExpired += c =>
+        {
+            Log($"cube {c.ObjectId}: no news for {engine.ExpireMinutes:0.#} min ({c.Status}{(c.Hidden ? ", hidden" : "")}), dropped");
+            hub.Kick();
+        };
+
+        // Cubes the user cannot collect: hide one (hotkey, click in the radar, web view) or all back.
+        bool HideCube(uint id)
+        {
+            if (!engine.Hide(id)) return false;
+            Log($"cube {id}: hidden by you");
+            hub.Kick();
+            return true;
+        }
+        void HideTarget()
+        {
+            if (engine.HideTarget() is { } id) Log($"cube {id}: hidden by you (nearest)");
+            hub.Kick();
+        }
+        int UnhideCubes()
+        {
+            var n = engine.UnhideAll();
+            if (n > 0) Log($"{n} hidden cube(s) shown again");
+            hub.Kick();
+            return n;
+        }
+        // Old sessions in captures\ go after CaptureKeepDays: at start, every 6 hours and when the setting changes.
+        // Single exe only; in the repository the captures are research material (FINDINGS).
+        var cleanCaptures = replay is null && AppPaths.SingleExe;
+        var lastCleanup = DateTime.MinValue;
+        var cleanupGate = new object();
+        void CleanCaptures()
+        {
+            if (!cleanCaptures) return;
+            lastCleanup = DateTime.UtcNow;
+            var keep = settings.CaptureKeepDays;
+            Task.Run(() =>
+            {
+                lock (cleanupGate)
+                {
+                    var r = CaptureRetention.Run(AppPaths.Captures, keep, dir, DateTime.UtcNow);
+                    if (r.Deleted > 0 || r.Skipped > 0)
+                        Log($"captures older than {keep} days: {r.Deleted} session(s) deleted ({r.Bytes / 1048576.0:0} MB)" +
+                            (r.Skipped > 0 ? $", {r.Skipped} in use, kept for now" : ""));
+                }
+            });
+        }
+        void SetCaptureKeepDays(int days)
+        {
+            settings.CaptureKeepDays = Math.Max(0, days);
+            settings.Save();
+            Log($"captures are kept: {(days > 0 ? $"{days} days" : "forever")}");
+            CleanCaptures();
+        }
+        void SetExpireMinutes(int minutes)
+        {
+            settings.CubeExpireMinutes = Math.Max(0, minutes);
+            settings.Save();
+            engine.SetExpireMinutes(settings.CubeExpireMinutes);
+            Log($"cubes without news are dropped after: {(minutes > 0 ? $"{minutes} min" : "never")}");
+            hub.Kick();
+        }
 
         // ---------------------------------------------------------------- web
         var builder = WebApplication.CreateSlimBuilder();
@@ -220,6 +283,8 @@ internal static class RadarCommand
             return Results.Ok();
         });
         app.MapGet("/api/export/sightings.json", () => Results.Text(store.Export(json: true), "application/json"));
+        app.MapPost("/api/cubes/{id}/hide", (uint id) => HideCube(id) ? Results.Ok() : Results.NotFound());
+        app.MapPost("/api/cubes/unhide", () => Results.Json(new { shown = UnhideCubes() }, Json));
         app.Map("/ws", async (HttpContext ctx) =>
         {
             if (!ctx.WebSockets.IsWebSocketRequest)
@@ -275,17 +340,24 @@ internal static class RadarCommand
             {
                 Directory.CreateDirectory(AppPaths.Captures);
                 TryOpen(AppPaths.Captures);
-            }, updater, () => engine.Snapshot().FactionSetting, SetFaction);
+            }, updater, () => engine.Snapshot().FactionSetting, SetFaction,
+                new CubeActions(HideCube, HideTarget, UnhideCubes, () => engine.Snapshot().HiddenCubes, SetExpireMinutes),
+                cleanCaptures ? SetCaptureKeepDays : null);
             overlay = OverlayWindow.Start(engine.Snapshot, settings, actions);
             overlay.ShowTray();
             if (Opt("--settings-png") is { } settingsPng) SettingsForm.SavePng(settingsPng, settings, actions);
             overlayKeys = new GlobalHotkeys(
-                GlobalHotkeys.Parse("ctrl+shift+F10=overlay on/off,ctrl+shift+F11=overlay settings,ctrl+shift+F12=overlay range"),
+                GlobalHotkeys.Parse("ctrl+shift+F10=overlay on/off,ctrl+shift+F11=overlay settings,ctrl+shift+F12=overlay range," +
+                                    "ctrl+shift+DEL=hide nearest cube"),
                 b =>
                 {
-                    if (b.Label.EndsWith("on/off")) overlay.ToggleVisible();
-                    else if (b.Label.EndsWith("settings")) overlay.ToggleSettings();
-                    else overlay.CycleRange();
+                    switch (b.Label)
+                    {
+                        case "overlay on/off": overlay.ToggleVisible(); break;
+                        case "overlay settings": overlay.ToggleSettings(); break;
+                        case "overlay range": overlay.CycleRange(); break;
+                        default: overlay.HideTarget(); break;
+                    }
                 });
             foreach (var (b, ok, err) in overlayKeys.Results)
                 Console.WriteLine($"  hotkey {b.Display,-16} → {b.Label,-18} {(ok ? "ok" : $"NOT registered (error {err})")}");
@@ -303,6 +375,7 @@ internal static class RadarCommand
             sniffer.PacketArrived += (raw, dev) => session.OnPacket(raw, dev.Name, LiveSniffer.Describe(dev));
             sniffer.StatusChanged += st => Log(st);
             sniffer.Start();
+            CleanCaptures();
         }
         else
         {
@@ -336,6 +409,7 @@ internal static class RadarCommand
 
         while (!stop.Wait(15_000))
         {
+            if (DateTime.UtcNow - lastCleanup > TimeSpan.FromHours(6)) CleanCaptures();
             var s = engine.Snapshot();
             var visible = s.Cubes.Count(c => c.Status == nameof(CubeStatus.Visible));
             Log($"{(sniffer?.Status ?? replayState)} · frames {s.Frames:N0} · self {s.SelfId?.ToString() ?? "?"}" +

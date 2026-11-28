@@ -48,6 +48,8 @@ internal sealed class OverlayWindow : Form
     private readonly List<(ToolStripMenuItem Item, string Mode)> _modeItems = [];
     private readonly MinimapHeading _heading;
     private readonly ArrowWindow _arrow;
+    /// <summary>Where each cube was drawn in the last frame (unscaled overlay units), topmost last: a click hides it.</summary>
+    private List<(RectangleF Box, uint Id)> _cubeHits = [];
 
     /// <summary>Display modes as stored in <see cref="RadarSettings.OverlayMode"/>, with their German names.</summary>
     public static readonly (string Value, string Text)[] Modes =
@@ -112,9 +114,10 @@ internal sealed class OverlayWindow : Form
         {
             case WmNcHitTest:
                 var screen = new Point(unchecked((short)(long)m.LParam), unchecked((short)((long)m.LParam >> 16)));
-                if (OverlayRenderer.GearRect(RenderScale).Contains(PointToClient(screen)))
+                var client = PointToClient(screen);
+                if (OverlayRenderer.GearRect(RenderScale).Contains(client) || CubeAt(client) is not null)
                 {
-                    m.Result = 1; // HTCLIENT: the gear button gets the click
+                    m.Result = 1; // HTCLIENT: the gear button and the cubes get the click
                     return;
                 }
                 m.Result = HtCaption; // everything else is a drag handle; Windows moves it
@@ -136,7 +139,38 @@ internal sealed class OverlayWindow : Form
     protected override void OnMouseClick(MouseEventArgs e)
     {
         if (e.Button == MouseButtons.Left && OverlayRenderer.GearRect(RenderScale).Contains(e.Location)) OpenSettings();
+        else if (e.Button == MouseButtons.Left && CubeAt(e.Location) is { } id && _actions.Cubes?.Hide(id) == true) RefreshNow();
         base.OnMouseClick(e);
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        Cursor = CubeAt(e.Location) is not null ? Cursors.Hand : Cursors.Default; // a cube can be clicked away
+        base.OnMouseMove(e);
+    }
+
+    /// <summary>The cube drawn under a client point, if any (the one on top).</summary>
+    private uint? CubeAt(Point client)
+    {
+        var p = new PointF(client.X / RenderScale, client.Y / RenderScale);
+        for (var i = _cubeHits.Count - 1; i >= 0; i--)
+            if (_cubeHits[i].Box.Contains(p)) return _cubeHits[i].Id;
+        return null;
+    }
+
+    /// <summary>Strg+Umschalt+Entf (or the tray): hides the cube the arrow points to.</summary>
+    public void HideTarget() => Ui(() =>
+    {
+        _actions.Cubes?.HideTarget();
+        RefreshNow();
+    });
+
+    /// <summary>New snapshot at once (after hiding a cube), not only at the next tick.</summary>
+    private void RefreshNow()
+    {
+        if (!Visible && !_arrow.Visible) return;
+        _last = _snapshot();
+        if (Visible) Redraw();
     }
 
     /// <summary>Overlay scale: screen DPI times the user's size setting.</summary>
@@ -169,8 +203,10 @@ internal sealed class OverlayWindow : Form
         var size = ClientSize;
         if (!IsHandleCreated || size.Width <= 0 || size.Height <= 0) return;
         using var frame = new Bitmap(size.Width, size.Height, PixelFormat.Format32bppArgb);
+        var hits = new List<(RectangleF Box, uint Id)>();
         using (var g = Graphics.FromImage(frame))
-            OverlayRenderer.Render(g, size, _last, RenderScale, _settings.OverlayRangeM, _settings.ShowEnemies);
+            OverlayRenderer.Render(g, size, _last, RenderScale, _settings.OverlayRangeM, _settings.ShowEnemies, hits);
+        _cubeHits = hits;
         OverlayRenderer.ApplyOpacity(frame, RenderScale, Math.Clamp(_settings.OverlayOpacityPct, 40, 100),
             Math.Clamp(_settings.OverlayListOpacityPct ?? _settings.OverlayOpacityPct, 40, 100));
         var bitmap = frame.GetHbitmap(Color.FromArgb(0)); // premultiplied alpha, as UpdateLayeredWindow needs it
@@ -282,6 +318,23 @@ internal sealed class OverlayWindow : Form
         }
         menu.Items.Add(modeMenu);
         menu.Items.Add("Zoom wechseln (Strg+Umschalt+F12)", null, (_, _) => CycleRange());
+        if (_actions.Cubes is { } cubes)
+        {
+            menu.Items.Add("Nächsten Cube ausblenden (Strg+Umschalt+Entf)", null, (_, _) => HideTarget());
+            var unhide = new ToolStripMenuItem();
+            unhide.Click += (_, _) =>
+            {
+                cubes.UnhideAll();
+                RefreshNow();
+            };
+            menu.Items.Add(unhide);
+            menu.Opening += (_, _) =>
+            {
+                var n = cubes.HiddenCount();
+                unhide.Text = n > 0 ? $"Ausgeblendete Cubes wieder zeigen ({n})" : "Keine Cubes ausgeblendet";
+                unhide.Enabled = n > 0;
+            };
+        }
         menu.Items.Add("Web-Ansicht öffnen", null, (_, _) => _actions.OpenWeb());
         menu.Items.Add("Aufnahmen-Ordner öffnen", null, (_, _) => _actions.OpenCaptures());
         menu.Items.Add(new ToolStripSeparator());
@@ -533,7 +586,9 @@ internal static class OverlayRenderer
     public static Rectangle GearRect(float scale) =>
         Rectangle.Round(new RectangleF((Side - 24) * scale, 1 * scale, 22 * scale, Header * scale - 2 * scale));
 
-    public static void Render(Graphics g, Size size, RadarSnapshot? s, float scale, int rangeM, bool showEnemies = true)
+    /// <param name="cubeHits">If given, receives the area of every cube drawn (marker and label, unscaled), topmost last.</param>
+    public static void Render(Graphics g, Size size, RadarSnapshot? s, float scale, int rangeM, bool showEnemies = true,
+        List<(RectangleF Box, uint Id)>? cubeHits = null)
     {
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
@@ -648,12 +703,14 @@ internal static class OverlayRenderer
                 : ("level", "");
             var text = $"{dist:0} m {height.Text}".Trim();
             var p = ToScreen(c.X, c.Y);
+            var textWidth = g.MeasureString(text, label).Width;
             if (Inside(p, cx, cy, r - 4))
             {
                 Marker(g, p.X, p.Y, 6.5f, height.Kind, color, filled: c.Status != nameof(CubeStatus.OutOfView));
                 var lx = p.X + 9;
-                if (lx + g.MeasureString(text, label).Width > Side - 3) lx = p.X - 9 - g.MeasureString(text, label).Width;
+                if (lx + textWidth > Side - 3) lx = p.X - 9 - textWidth;
                 Text(g, text, label, color, lx, p.Y - 8);
+                cubeHits?.Add((RectangleF.Union(new RectangleF(p.X - 9, p.Y - 9, 18, 18), new RectangleF(lx, p.Y - 8, textWidth, 16)), c.ObjectId));
             }
             else
             {
@@ -673,6 +730,7 @@ internal static class OverlayRenderer
                 var tx = cx + (float)Math.Cos(a) * (r - 30);
                 var ty = cy + (float)Math.Sin(a) * (r - 22);
                 Text(g, text, label, color, tx, ty - 7, center: true);
+                cubeHits?.Add((RectangleF.Union(new RectangleF(ax - 12, ay - 12, 24, 24), new RectangleF(tx - textWidth / 2, ty - 7, textWidth, 16)), c.ObjectId));
             }
         }
         if (showEnemies)

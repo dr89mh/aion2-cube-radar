@@ -168,6 +168,23 @@ Quelle: Kopie von `captures/radar_20261013_125039` (30 min, 0 Resyncs/Lücken). 
 - Zur Frage, ob AFK-Stillstand die Erkennung verhindert: **nein**. Die beiden Cubes wurden nicht übersehen, sie
   wurden in 18–20 s von anderen geöffnet.
 
+### B13. Wie lange Cubes stehen (2026-11-28, Auswertung der eigenen Sichtungs-Datenbank)
+Quelle: `radar.db` der Release-exe (`%LOCALAPPDATA%\CubeRadar\data`), 181 Sichtungen vom 17.10. bis 25.11.2026
+(176 Verteron, 5 Altgard?). Anlass: Ein Tester wollte Cubes, die man nicht einsammeln kann, ausblenden oder nach
+10 min verfallen lassen.
+
+| geöffnete Cubes (164) | Median | p75 | p90 | Maximum |
+|---|---|---|---|---|
+| Spawn (`created`) bis geöffnet | 35 s | 102 s | 286 s | 3.400 s (57 min) |
+| erste Sichtung bis geöffnet | 17 s | – | 39 s | 284 s (4,7 min) |
+
+- 103 der 164 hast du selbst geöffnet. 8 Cubes standen beim Öffnen schon 10–57 min, alle von dir geöffnet und alle
+  erst 12–58 s davor zum ersten Mal gesehen: abgelegene Spots, an denen lange niemand vorbeikam.
+- **Folgerung:** Eine Ablaufzeit ab Spawn würde genau diese Cubes zu früh verwerfen. Ab der letzten Neuigkeit
+  gezählt (Sichtung, erneutes Senden, Statuswechsel) hätte selbst eine Grenze von 5 min keinen der 164 verworfen.
+  Das Radar nimmt deshalb 10 min ab der letzten Neuigkeit (`CubeExpireMinutes`, `RadarEngine.ExpireMinutes`).
+- 17 Sichtungen endeten ohne Öffnen: 10 außer Sicht, 4 sichtbar (Sitzungsende/Zonenwechsel), 3 weg.
+
 ## Phase 2: Eigene Position (BELEGT, 2026-10-13)
 
 Ausgewertet wurden alle drei Mitschnitte (`112703` Kampf 25 s, `114103` 111 s, `114345` Verteron 317 s), eigene
@@ -699,3 +716,13 @@ Interaktionsreichweite (≈ 2 m, B7).
 - **2026-11-07 (Radar 0.10.1):** Pfeil-Modus erkennt die Minimap auch auf hellem Gelände.
   - `ViewConeTracker` nimmt blasse Sichtkegel an, wenn sie an die letzte Richtung anschließen oder mehrere Bilder
     übereinstimmen (M1, Feldtest 2). Verteron im Live-Vergleich 84 % → 92 % erkannt, 8 neue Tests.
+- **2026-11-28 (Radar 0.11.0):** Cubes ausblenden, die man nicht einsammeln kann (Tester-Wunsch).
+  - Von Hand: `Strg+Umschalt+Entf` (der Cube, auf den der Pfeil zeigt; `RadarSnapshot.Target`), Klick auf den Cube
+    im Mini-Radar, „ausblenden“ in der Web-Ansicht (`POST /api/cubes/{id}/hide`). Ein ausgeblendeter Cube bleibt
+    weg, solange es ihn gibt (Schlüssel Objekt-ID + `created`), auch nach erneutem Senden, und piept nicht mehr.
+    Zurück per Tray, ⚙ oder Web (`POST /api/cubes/unhide`).
+  - Automatisch: Cubes ohne Neuigkeit verschwinden nach 10 min (⚙: nie/5/10/20/30), begründet in B13. Kommt so ein
+    Cube wieder in Sicht, erscheint er neu. 5 neue Tests.
+  - Aufnahmen: Die exe löscht `captures\radar_*`-Sitzungen, deren neueste Datei älter als 7 Tage ist
+    (`CaptureRetention`, ⚙ → Sonstiges: 3/7/14/30 Tage/nie), beim Start und alle 6 h. Nicht im Repository (Belege).
+    Anlass: 35 Sitzungen = 6 GB in 6 Wochen. 3 neue Tests.

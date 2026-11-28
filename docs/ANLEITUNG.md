@@ -59,6 +59,8 @@ Nur Cubes in diesem Umkreis schickt der Server überhaupt.
   - **gelb:** wird gerade geöffnet
 - Geöffnete oder verschwundene Cubes verschwinden vom Radar.
 - Bei jedem neuen Cube ertönt ein Piepton.
+- Kommst du an einen Cube nicht heran, blende ihn aus (siehe [Cubes ausblenden](#cubes-ausblenden)). Cubes, die
+  10 Minuten lang weder geöffnet noch neu gemeldet wurden, verschwinden von selbst.
 
 **Eigene Position (Kopfzeile, mit farbigem Punkt):** Das Spiel schickt die eigene Position nicht laufend, sondern
 nur bei Ereignissen, etwa wenn du einen Buff wirkst oder angegriffen wirst.
@@ -93,6 +95,28 @@ Rechtsklick auf das Radar-Symbol → **Anzeige**.
 
 ## 4. Bedienen
 
+### Cubes ausblenden
+
+Manche Cubes kann man nicht einsammeln, etwa weil sie unerreichbar stehen. Damit Radar und Pfeil nicht weiter auf
+sie zeigen, gibt es zwei Wege:
+
+- **Von Hand:**
+  - `Strg+Umschalt+Entf` blendet den Cube aus, auf den der Pfeil zeigt, also den nächsten. Der Pfeil springt dann zum
+    nächsten Cube. Das klappt auch, wenn nur das Mini-Radar an ist.
+  - Oder im Mini-Radar **auf den Cube klicken**. Im Spiel dazu `Alt` halten, damit der Mauszeiger erscheint. Über
+    einem Cube wird der Zeiger zur Hand.
+  - Oder in der Web-Ansicht bei einem Cube auf **„ausblenden“** klicken.
+
+  Ein ausgeblendeter Cube bleibt weg, solange es ihn gibt, auch wenn er außer Sicht gerät und wiederkommt. Er piept
+  dann auch nicht noch einmal. Zurückholen: Rechtsklick auf das Radar-Symbol → „Ausgeblendete Cubes wieder zeigen“,
+  ⚙ → „Ausgeblendete wieder zeigen“ oder „wieder zeigen“ in der Web-Ansicht.
+- **Automatisch:** Ein Cube, der 10 Minuten lang weder geöffnet noch neu gemeldet wurde, verschwindet von selbst.
+  Einstellbar unter ⚙ → „Cubes ausblenden“ (nie, 5, 10, 20 oder 30 min). Die Zeit läuft neu, sobald es etwas
+  Neues gibt, etwa wenn der Cube außer Sicht gerät oder jemand ihn zu öffnen beginnt. Kommt er später wieder in
+  Sicht, erscheint er neu und piept, denn dann steht er offenbar noch.
+  - Warum 10 Minuten: In 164 ausgewerteten Fällen wurde jeder Cube spätestens 5 Minuten nach der ersten Sichtung
+    geöffnet, von dir oder anderen.
+
 ### Gegneranzeige ab 0.9.0 (erste Testversion)
 
 - **Rote Rauten** stehen für zugeordnete Spieler der Gegenfraktion. Unter dem Radar stehen die nächsten drei
@@ -118,6 +142,7 @@ Rechtsklick auf das Radar-Symbol → **Anzeige**.
 - **Zoom:** `Strg+Umschalt+F12`, oder das Mausrad über dem Radar (hoch = näher), solange die Einstellungen offen
   sind. Stufen: 60 / 120 / 250 m.
 - **Ganz aus/an:** `Strg+Umschalt+F10`.
+- **Cube ausblenden:** `Strg+Umschalt+Entf` (der nächste Cube, siehe [Cubes ausblenden](#cubes-ausblenden)).
 - **Automatisch ausblenden:** Das Radar ist nur sichtbar, wenn Aion 2 das aktive Fenster ist. In Menüs (solange
   der Mauszeiger sichtbar ist) blendet es sich ebenfalls aus, auch wenn der Zeiger an seiner Stelle steht. So
   verdeckt es nie ein Menü. Hältst du `Alt` gedrückt (Aion 2 zeigt dann den Zeiger), bleibt es dagegen sichtbar,
@@ -130,7 +155,8 @@ Rechtsklick auf das Radar-Symbol → **Anzeige**.
 
 **Rechtsklick auf das Radar-Symbol in der Taskleiste:**
 Einstellungen (auch per Doppelklick auf das Symbol), Overlay ein/aus, Anzeige (Mini-Radar / Pfeil / beides),
-Zoom wechseln, Web-Ansicht öffnen, Aufnahmen-Ordner öffnen, Beenden.
+Zoom wechseln, nächsten Cube ausblenden, ausgeblendete Cubes wieder zeigen, Web-Ansicht öffnen,
+Aufnahmen-Ordner öffnen, Beenden.
 
 ## 5. Einstellungen
 
@@ -141,6 +167,8 @@ sichtbar, damit du es verschieben und zoomen kannst.
 - **Ton bei neuem Cube:** an/aus, „Testen“, Lautstärke (beim Verstellen hörst du den Ton) und optional eine
   eigene `.wav`-Datei statt des Standard-Pieptons. Im Windows-Lautstärkemixer steht „Cube Radar“ als eigene App
   und lässt sich dort zusätzlich regeln oder stummschalten.
+- **Cubes ausblenden:** nach wie vielen Minuten ohne Neuigkeit ein Cube von selbst verschwindet (nie, 5, 10, 20,
+  30 min; Standard 10) und „Ausgeblendete wieder zeigen“ (siehe [Cubes ausblenden](#cubes-ausblenden)).
 - **Overlay:** Anzeige (Mini-Radar, Pfeil über dem Charakter oder beides), Zoom, Größe (75–150 %), Deckkraft für das
   Radar und – getrennt davon – für die Namensliste der Gegner darunter.
 - **Pfeil über dem Charakter:** Größe (75–200 %), Deckkraft, eine Live-Zeile zur Erkennung der Blickrichtung,
@@ -153,7 +181,8 @@ sichtbar, damit du es verschieben und zoomen kannst.
 - **Updates:** automatische Suche an/aus, „Jetzt prüfen“, „Jetzt aktualisieren“, „Versionen auf GitHub“ (siehe
   [Updates](#8-updates)).
 - **Sonstiges:** Position zurücksetzen (falls das Radar außerhalb des Bildschirms gelandet ist), Web-Ansicht öffnen,
-  Aufnahmen-Ordner öffnen, Radar beenden.
+  Aufnahmen-Ordner öffnen, „Aufnahmen löschen“ nach 3/7/14/30 Tagen oder nie (Standard 7, siehe
+  [Daten](#10-daten-und-deinstallation)), Radar beenden.
 
 ## 6. Web-Ansicht (optional)
 
@@ -163,6 +192,7 @@ erreichbar):
 - großes Radar mit Höhenleiste
 - Karte mit allen Cubes der Sitzung und deiner Spur
 - Liste mit Entfernung, Kompassrichtung, Höhe, „gesehen vor“, „existiert seit“ und Status, Export als CSV/JSON
+- „ausblenden“ je Cube und „wieder zeigen“ über der Liste (wie im Overlay)
 - „Ton an“ und „Hinweise an“ für Ton bzw. Desktop-Benachrichtigung bei jedem neuen Cube
 
 ## 7. Wo funktioniert es?
@@ -214,6 +244,10 @@ in diesem Fall 0.9.0 einmal manuell herunterladen und bei beendetem Radar ersetz
   Cube-Datenbank, Einstellungen, Log.
 - Die Aufnahmen enthalten deinen mitgeschnittenen Spielverkehr, **inklusive Charakternamen und Chat**. Lade sie
   nirgends öffentlich hoch, auch nicht in ein GitHub-Issue.
+- Eine Aufnahme braucht etwa 100–700 MB pro Abend. Sitzungen, die älter als **7 Tage** sind, löscht das Radar
+  deshalb selbst, beim Start und danach alle 6 Stunden. Einstellbar unter ⚙ → Sonstiges → „Aufnahmen löschen“
+  (3, 7, 14, 30 Tage oder nie). Die Cube-Datenbank und die Einstellungen bleiben. Willst du eine Aufnahme behalten,
+  kopiere ihren Ordner woandershin.
 - **Deinstallieren:** Radar beenden, `Cube.Radar.exe` löschen und den Ordner `%LOCALAPPDATA%\CubeRadar` löschen.
   Npcap lässt sich bei Bedarf über „Apps“ in den Windows-Einstellungen entfernen.
 

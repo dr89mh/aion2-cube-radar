@@ -37,6 +37,8 @@ public sealed class CubeState
     public double? FirstDistance { get; set; }
     public int? MapId { get; set; }
     public string? Note { get; set; }
+    /// <summary>Hidden by the user (could not or would not collect it): tracked as usual, but left out of the snapshot.</summary>
+    public bool Hidden { get; set; }
 }
 
 public sealed record RingEstimate(double X, double Y, double Uncertainty, long TimeMs, int Events);
@@ -59,6 +61,8 @@ public sealed partial class RadarEngine
     private readonly Dictionary<uint, ObjectInfo> _objects = new();
     private readonly Dictionary<uint, CubeState> _cubes = new();
     private readonly Dictionary<uint, long> _goneDeadline = new();
+    private readonly HashSet<(uint Id, long CreatedMs)> _hiddenKeys = new(); // stays hidden when dropped and sent again
+    private long _expireMs;
     private readonly Queue<(uint Id, int Weight)> _votes = new();
     private readonly Dictionary<uint, (PositionFix Fix, long T)> _lastFixByEntity = new();
     private readonly List<(long T, float X, float Y)> _trail = new();
@@ -101,6 +105,8 @@ public sealed partial class RadarEngine
     public event Action<CubeState>? CubeAppeared;
     public event Action<CubeState>? CubeChanged;
     public event Action<CubeTemplate>? TemplateLearned;
+    /// <summary>A cube was dropped after <see cref="ExpireMinutes"/> without news.</summary>
+    public event Action<CubeState>? CubeExpired;
 
     public uint? SelfId { get; private set; }
     public PositionFix? SelfFix { get; private set; }
@@ -124,6 +130,63 @@ public sealed partial class RadarEngine
         {
             _north = parsed;
             _northName = north.Trim().ToLowerInvariant();
+        }
+    }
+
+    /// <summary>
+    /// A cube with no news for this long (not opened, not sent again, no status change) is dropped; 0 = never (then a
+    /// cube out of view still goes after <see cref="RadarConfig.KeepOutOfViewMinutes"/>). Sent again later, it shows up
+    /// as new. For cubes nobody collects: in 164 opened cubes the longest gap between first sighting and opening was
+    /// 4.7 min (FINDINGS B13).
+    /// </summary>
+    public double ExpireMinutes
+    {
+        get { lock (_gate) return _expireMs / 60_000.0; }
+    }
+
+    public void SetExpireMinutes(double minutes)
+    {
+        lock (_gate) _expireMs = minutes > 0 ? (long)(minutes * 60_000) : 0;
+    }
+
+    /// <summary>
+    /// Hides a cube the user cannot or does not want to collect. It stays hidden while it exists, also when it leaves
+    /// view and is sent again, and no longer counts as new. False if the cube is unknown or already hidden.
+    /// </summary>
+    public bool Hide(uint objectId)
+    {
+        lock (_gate)
+        {
+            if (!_cubes.TryGetValue(objectId, out var c) || c.Hidden) return false;
+            c.Hidden = true;
+            _hiddenKeys.Add((c.ObjectId, c.CreatedMs));
+            return true;
+        }
+    }
+
+    /// <summary>Hides the cube the arrow points to (<see cref="RadarSnapshot.Target"/>); its id, or null if there is none.</summary>
+    public uint? HideTarget()
+    {
+        lock (_gate)
+        {
+            var target = Snapshot().Target();
+            return target is not null && Hide(target.ObjectId) ? target.ObjectId : null;
+        }
+    }
+
+    /// <summary>Shows every hidden cube again; returns how many are back on the radar.</summary>
+    public int UnhideAll()
+    {
+        lock (_gate)
+        {
+            var n = 0;
+            foreach (var c in _cubes.Values.Where(c => c.Hidden))
+            {
+                c.Hidden = false;
+                n++;
+            }
+            _hiddenKeys.Clear();
+            return n;
         }
     }
 
@@ -319,10 +382,11 @@ public sealed partial class RadarEngine
             StatusSinceMs = t,
             MapId = MapId,
             FirstDistance = FixFresh(t) ? Units.Planar(SelfFix!.Value.X, SelfFix.Value.Y, x, y) : null,
+            Hidden = _hiddenKeys.Contains((id, createdMs)),
         };
         _cubes[id] = cube;
         _store?.UpsertSighting(cube);
-        CubeAppeared?.Invoke(cube);
+        if (!cube.Hidden) CubeAppeared?.Invoke(cube); // no sound for a cube the user has hidden
     }
 
     private void OnRemoved(ObjectRemoved r, long t)
@@ -511,6 +575,13 @@ public sealed partial class RadarEngine
                 if ((c.Status is CubeStatus.Opened or CubeStatus.Gone && age > _cfg.KeepGoneSeconds * 1000) ||
                     (c.Status == CubeStatus.OutOfView && age > _cfg.KeepOutOfViewMinutes * 60_000))
                     _cubes.Remove(c.ObjectId);
+                else if (_expireMs > 0 && c.Status is not (CubeStatus.Opened or CubeStatus.Gone) &&
+                         now - Math.Max(c.LastSeenMs, c.StatusSinceMs) > _expireMs)
+                {
+                    _cubes.Remove(c.ObjectId);
+                    _goneDeadline.Remove(c.ObjectId);
+                    CubeExpired?.Invoke(c);
+                }
             }
 
             double? ox = null, oy = null, oz = null;
@@ -526,7 +597,7 @@ public sealed partial class RadarEngine
                 oy = ring.Y;
             }
 
-            var cubes = _cubes.Values.OrderBy(c => c.Status).ThenByDescending(c => c.FirstSeenMs).Select(c =>
+            var cubes = _cubes.Values.Where(c => !c.Hidden).OrderBy(c => c.Status).ThenByDescending(c => c.FirstSeenMs).Select(c =>
             {
                 double? dist = null, dist3 = null, bearing = null;
                 if (ox is not null)
@@ -552,6 +623,7 @@ public sealed partial class RadarEngine
                 Frames)
             {
                 Players = PlayerViews(now, ox, oy, oz),
+                HiddenCubes = _cubes.Values.Count(c => c.Hidden),
                 OwnFaction = EffectiveOwnFaction.ToString(),
                 FactionSetting = _configuredFaction == PlayerFaction.Unknown ? "Auto" : _configuredFaction.ToString(),
             };
@@ -595,6 +667,19 @@ public sealed record RadarSnapshot(long NowMs, uint? SelfId, int? MapId, string?
     List<float[]> Trail, List<CubeView> Cubes, List<string> Warnings, OrientationView Orientation, double FixFreshSeconds, long Frames)
 {
     public List<PlayerView> Players { get; init; } = [];
+    /// <summary>Cubes the user has hidden (not in <see cref="Cubes"/>).</summary>
+    public int HiddenCubes { get; init; }
     public string OwnFaction { get; init; } = "Unknown";
     public string FactionSetting { get; init; } = "Auto";
+
+    /// <summary>
+    /// The cube the arrow points to: the nearest one that is visible or being opened, else the nearest one out of view
+    /// (with our position unknown, the first in the list); null if there is none.
+    /// </summary>
+    public CubeView? Target()
+    {
+        var cubes = Cubes.Where(c => c.Status is nameof(CubeStatus.Visible) or nameof(CubeStatus.Opening)).ToList();
+        if (cubes.Count == 0) cubes = Cubes.Where(c => c.Status == nameof(CubeStatus.OutOfView)).ToList();
+        return cubes.MinBy(c => c.DistanceM ?? double.MaxValue);
+    }
 }
