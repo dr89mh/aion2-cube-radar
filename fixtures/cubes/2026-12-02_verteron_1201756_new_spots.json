@@ -1,0 +1,125 @@
+{
+ "description": "Verteron (map 1010), tester session 2026-12-02: the new Hidden Cube template 1201756 (two cubes, neither at a th.gl spot) and template 1200040 (at a th.gl spot). Each: spawn 34 36 -> open start 38 36 -> open done 3a 36 with the cube key item -> removal 35 36. Plus the map loads 21 36 around them (same map = in-map teleport).",
+ "capture": "tester session radar_20261202_121601 (raw.pcapng, 7 h; not in the repository)",
+ "captured": "2026-12-02",
+ "client": "",
+ "map_id": 1010,
+ "cubes": [
+  {
+   "id": 30928,
+   "template": 1200040,
+   "x": -39374,
+   "y": -45633,
+   "z": 10803,
+   "opened_by": 13233,
+   "nearest_thgl_spot": "hidden_cube@-45633:-39374",
+   "nearest_thgl_spot_units": 0
+  },
+  {
+   "id": 24641,
+   "template": 1201756,
+   "x": 256,
+   "y": -68762,
+   "z": 1120,
+   "opened_by": 13233,
+   "nearest_thgl_spot": "hidden_cube@-73684:164",
+   "nearest_thgl_spot_units": 4923
+  },
+  {
+   "id": 39174,
+   "template": 1201756,
+   "x": -68480,
+   "y": -29105,
+   "z": 14484,
+   "opened_by": 10503,
+   "nearest_thgl_spot": "hidden_cube@-27866:-67272",
+   "nearest_thgl_spot_units": 1730
+  }
+ ],
+ "frames": [
+  {
+   "t": 1796232819836,
+   "op": "2136",
+   "src": "top",
+   "hex": "01000000f2030000ccce1e00000000002fb76fc77b680ac60098044618536c420000000000000000000000000000"
+  },
+  {
+   "t": 1796233516485,
+   "op": "3436",
+   "src": "top",
+   "hex": "d0f1010400a84f120045ce19c7ad4032c700cc2846000000000030b143010101e201d037a201000000000000000000007f091a3d070000"
+  },
+  {
+   "t": 1796233606838,
+   "op": "3836",
+   "src": "top",
+   "hex": "d0f101b16701"
+  },
+  {
+   "t": 1796233611086,
+   "op": "3a36",
+   "src": "top",
+   "hex": "d0f101b1670100000023c59a25"
+  },
+  {
+   "t": 1796233611782,
+   "op": "3536",
+   "src": "top",
+   "hex": "d0f101040300"
+  },
+  {
+   "t": 1796234010134,
+   "op": "3436",
+   "src": "top",
+   "hex": "c1c00104005c561200893c80430c4d86c700008c440000000000600143010101902cd237a20100000000000000000000b2b3f592070000"
+  },
+  {
+   "t": 1796234078582,
+   "op": "3836",
+   "src": "top",
+   "hex": "c1c001b16701"
+  },
+  {
+   "t": 1796234082783,
+   "op": "3a36",
+   "src": "top",
+   "hex": "c1c001b1670100000023c59a25"
+  },
+  {
+   "t": 1796234083486,
+   "op": "3536",
+   "src": "top",
+   "hex": "c1c001040300"
+  },
+  {
+   "t": 1796234214136,
+   "op": "2136",
+   "src": "top",
+   "hex": "01000000f2030000ac15340000000000a8e076471516814600d2f946edc85c430000000000000000000000000000"
+  },
+  {
+   "t": 1796234608877,
+   "op": "3436",
+   "src": "top",
+   "hex": "86b20204005c561200debf85c70261e3c6005062460000000000b09a42010101fc07ea37a20100000000000000000000b6b375b3070000"
+  },
+  {
+   "t": 1796234619778,
+   "op": "3836",
+   "src": "top",
+   "hex": "86b202875201"
+  },
+  {
+   "t": 1796234623977,
+   "op": "3a36",
+   "src": "top",
+   "hex": "86b20287520100000023c59a25"
+  },
+  {
+   "t": 1796234624677,
+   "op": "3536",
+   "src": "top",
+   "hex": "86b202040300"
+  }
+ ]
+}

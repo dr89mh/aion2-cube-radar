@@ -1,5 +1,6 @@
 using System.Text.Json;
 using CubeRadar.Core.Protocol;
+using CubeRadar.Core.Radar;
 
 namespace CubeRadar.Tests;
 
@@ -59,5 +60,68 @@ public class CubeFixtureTests
             var d = MathF.Sqrt(MathF.Pow(fix.X - spawn.X, 2) + MathF.Pow(fix.Y - spawn.Y, 2) + MathF.Pow(fix.Z - spawn.Z, 2));
             Assert.InRange(d, 0, 500);
         }
+    }
+
+    [Fact]
+    public void New_template_1201756_and_1200040_cubes_show_up_when_they_spawn()
+    {
+        var (root, frames) = Load("2026-12-02_verteron_1201756_new_spots.json");
+        var cubes = root.GetProperty("cubes").EnumerateArray().ToList();
+        Assert.Equal([1200040u, 1201756u, 1201756u], cubes.Select(c => c.GetProperty("template").GetUInt32()));
+        // The new type stands where the th.gl spot list has no cube, so it cannot be learned from a spot hit.
+        Assert.All(cubes.Where(c => c.GetProperty("template").GetUInt32() == 1201756),
+            c => Assert.True(c.GetProperty("nearest_thgl_spot_units").GetInt32() > 1_000));
+
+        var engine = new RadarEngine(new RadarConfig { KeepGoneSeconds = 3600 });
+        var learned = new List<uint>();
+        engine.TemplateLearned += t => learned.Add(t.Template);
+        var appeared = new List<(CubeState Cube, long T)>();
+        long now = 0;
+        engine.CubeAppeared += c => appeared.Add((c, now));
+        foreach (var (t, op, body) in frames)
+        {
+            now = t;
+            engine.OnFrame(t, op, body);
+        }
+
+        Assert.Empty(learned); // both are configured now
+        Assert.Equal(cubes.Count, appeared.Count);
+        foreach (var (expected, (cube, t)) in cubes.Zip(appeared))
+        {
+            Assert.Equal(expected.GetProperty("id").GetUInt32(), cube.ObjectId);
+            Assert.Equal(expected.GetProperty("template").GetUInt32(), cube.Template);
+            Assert.Equal("Verteron", cube.Zone);
+            Assert.Null(cube.Learned);
+            var spawnT = frames.First(f => f.Op == ObjectMessages.Spawn && ObjectMessages.TryParseSpawn(f.Body, out var s) && s.Id == cube.ObjectId).T;
+            Assert.Equal(spawnT, t); // shown at the spawn, not only once somebody opens it
+            Assert.Equal(CubeStatus.Opened, cube.Status);
+            Assert.Equal(expected.GetProperty("opened_by").GetUInt32(), cube.OpenedBy);
+
+            var done = frames.Where(f => f.Op == ObjectMessages.OpenDone)
+                .Select(f => ObjectMessages.TryParseInteraction(f.Body, true, out var i) ? i : default).Single(i => i.ObjectId == cube.ObjectId);
+            Assert.Equal((1u, KeyItem), (done.Count, done.Item));
+        }
+    }
+
+    [Fact]
+    public void Without_the_new_template_the_cube_only_shows_up_when_somebody_opens_it()
+    {
+        var (_, frames) = Load("2026-12-02_verteron_1201756_new_spots.json");
+        var engine = new RadarEngine(new RadarConfig
+        {
+            KeepGoneSeconds = 3600,
+            CubeTemplates = new() { [1200040] = new CubeTemplate(1200040, "Verteron", "verified") }, // as in 0.11.0 (no 1201756)
+        });
+        var appeared = new List<(uint Template, long T)>();
+        long now = 0;
+        engine.CubeAppeared += c => appeared.Add((c.Template, now));
+        foreach (var (t, op, body) in frames)
+        {
+            now = t;
+            engine.OnFrame(t, op, body);
+        }
+
+        var firstDone = frames.First(f => f.Op == ObjectMessages.OpenDone && f.Body.AsSpan().StartsWith(new byte[] { 0xC1, 0xC0, 0x01 })).T;
+        Assert.Contains((1201756u, firstDone), appeared); // learned via the key item: 72 s after it was sent to us
     }
 }

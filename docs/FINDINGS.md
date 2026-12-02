@@ -185,6 +185,29 @@ Quelle: `radar.db` der Release-exe (`%LOCALAPPDATA%\CubeRadar\data`), 181 Sichtu
   Das Radar nimmt deshalb 10 min ab der letzten Neuigkeit (`CubeExpireMinutes`, `RadarEngine.ExpireMinutes`).
 - 17 Sichtungen endeten ohne Öffnen: 10 außer Sicht, 4 sichtbar (Sitzungsende/Zonenwechsel), 3 weg.
 
+### B14. Neue Cube-Sorte **1201756** an neuen Stellen, dazu **1200040** (2026-12-02)
+Quellen: Tester-Sitzung `radar_20261202_121601` (7 h, 0.11.0, nicht im Repository: das Log enthält den
+Windows-Benutzernamen), eigene Sitzung `captures/radar_20261202_144808`, eigene `radar.db`. Fixture:
+`fixtures/cubes/2026-12-02_verteron_1201756_new_spots.json`, Tests in `CubeFixtureTests`.
+```
+34 36  c1 c0 01 | 04 00 | 5c 56 12 00 | 89 3c 80 43 0c 4d 86 c7 00 00 8c 44 …   id 24641, template 1201756, (256, −68762, 1120)
+38 36  c1 c0 01 b1 67 01                                                      Öffnen durch 13233
+3a 36  c1 c0 01 b1 67 01 00 00 00 23 c5 9a 25                                 fertig: count 1, Schlüssel 0x259AC523
+35 36  c1 c0 01 04 03 00                                                      entfernt, Grund 04
+```
+- In der 7-h-Sitzung wurde 11-mal mit dem Schlüssel geöffnet, alle in Map 1010 (Verteron): 1200039 (5×),
+  1200041 (3×), 1200040 (1×), **1201756 (2×)**. Keine weitere unbekannte Bauart bekam den Schlüssel.
+- **1201756** kommt in der eigenen `radar.db` vor dem 02.12. nicht vor. Alle 3 bekannten Exemplare (2 Tester, 1 eigenes) stehen
+  **17–49 m neben jeder th.gl-Verteron-Stelle** (1.730 / 3.256 / 4.923 Einheiten). Die bekannten Sorten stehen
+  dagegen auf 0–1 Einheit genau auf th.gl-Stellen. Also neue Cube-Stellen, die die Spot-Liste nicht kennt.
+- **1200040** stand in 13 Fällen (8 eigene `radar.db` seit 03.11., 5 Tester) immer 0–1 Einheit auf einer
+  th.gl-Stelle und wurde jedes Mal mit dem Schlüssel geöffnet. Sie fehlte trotzdem in `config/cubes.json`.
+- Folge in 0.11.0: Die Release-exe hat keine Spot-Liste (`spot list: none` im Log) und lernt unbekannte Sorten
+  nur, wenn jemand in Sichtweite einen solchen Cube öffnet. Beim Tester stand der erste 1201756-Cube 72 s
+  ungemeldet in Sicht, bis 13233 ihn öffnete. Danach (Sorte gelernt, in der `radar.db` gespeichert) kam der
+  zweite sofort beim Spawn.
+- Beide Sorten stehen jetzt als `verified` in `config/cubes.json` und in den Standardwerten von `RadarConfig`.
+
 ## Phase 2: Eigene Position (BELEGT, 2026-10-13)
 
 Ausgewertet wurden alle drei Mitschnitte (`112703` Kampf 25 s, `114103` 111 s, `114345` Verteron 317 s), eigene
@@ -599,7 +622,7 @@ Ebene.
 
 | # | Frage | Stand | Nächster Schritt |
 |---|---|---|---|
-| 1 | Kommen Cubes als Entity? | **Ja, BELEGT (Verteron, 5 Cubes):** `34 36`, Templates 1200039 und 1200041 (B5, B9). Templates je Zone und Variante verschieden. | Altgard/Eltnen/Morheim-Templates sammeln |
+| 1 | Kommen Cubes als Entity? | **Ja, BELEGT (Verteron):** `34 36`, Templates 1200039, 1200040, 1200041 und seit 2026-12-02 1201756 an neuen Stellen (B5, B9, B14). Templates je Zone und Variante verschieden. | Altgard/Eltnen/Morheim-Templates sammeln |
 | 2 | Sende-Radius | **≈ 9.700–10.500 Einheiten planar (≈ 100 m), 4 Messungen (B8)** | mehr Sichtungen; Austrittsradius (F7-Test) |
 | 3 | Despawn/Geöffnet | **BELEGT (2×):** `38 36` → `3a 36` (+4,25 s) → `35 36` Grund `04` (B6) | Grund `01` bei Cubes (außer Sicht) prüfen; fremde Öffnungen |
 | 4 | Eigene Position | **BELEGT (Phase 2):** `2a 38`, `2b 38`, `02 38` (wir als Ziel), `0e 38`, nur ereignisgebunden. Fallback Ring-Fix (P1–P6) | `21 36`/`23 36` bei Zonenwechsel prüfen; Positions-Ping testen |
@@ -726,3 +749,7 @@ Interaktionsreichweite (≈ 2 m, B7).
   - Aufnahmen: Die exe löscht `captures\radar_*`-Sitzungen, deren neueste Datei älter als 7 Tage ist
     (`CaptureRetention`, ⚙ → Sonstiges: 3/7/14/30 Tage/nie), beim Start und alle 6 h. Nicht im Repository (Belege).
     Anlass: 35 Sitzungen = 6 GB in 6 Wochen. 3 neue Tests.
+- **2026-12-02 (Radar 0.11.1):** Neue Cube-Sorte 1201756 und die schon länger gesehene 1200040 sind fest eingetragen
+  (B14). Vorher zeigte das Radar sie erst, nachdem jemand in Sichtweite so einen Cube geöffnet hatte.
+  - Quelle: Tester-Sitzung vom 02.12. (7 h), eigene Sitzung `radar_20261202_144808`, eigene `radar.db`.
+  - Neue Fixture `2026-12-02_verteron_1201756_new_spots.json` (3 echte Cube-Abläufe), 2 neue Tests.

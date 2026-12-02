@@ -39,7 +39,9 @@ public sealed class RadarConfig
     public Dictionary<uint, CubeTemplate> CubeTemplates { get; init; } = new()
     {
         [1200039] = new CubeTemplate(1200039, "Verteron", "verified"),
+        [1200040] = new CubeTemplate(1200040, "Verteron", "verified"),
         [1200041] = new CubeTemplate(1200041, "Verteron", "verified"),
+        [1201756] = new CubeTemplate(1201756, "Verteron", "verified"),
     };
     public Dictionary<int, string> MapZones { get; init; } = new() { [1010] = "Verteron" };
     public uint OpenDoneItem { get; init; } = 0x259AC523;
